@@ -154,10 +154,10 @@
     daten.karte.forEach((v, i) => { if (!v) return; const px = (i % PZ.SPALTEN + .5) * zw, py = (Math.floor(i / PZ.SPALTEN) + .5) * zh, r = zw * 2.1, s = Math.sqrt(v / m), g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(255,196,44,${.2 + s * .7})`); g.addColorStop(1, 'rgba(255,150,30,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); });
   };
   const wahlZeigen = () => {
-    for (const b of document.querySelectorAll('[data-wahl]')) { const wert = JSON.parse(b.dataset.wert); b.setAttribute('aria-pressed', daten.wahl[b.dataset.wahl] === wert); }
+    for (const b of document.querySelectorAll('[data-wahl]')) { const wert = JSON.parse(b.dataset.wert); b.setAttribute('aria-pressed', (b.dataset.wahl === 'tonweg' ? PZ.ton.weg() : daten.wahl[b.dataset.wahl]) === wert); }
     $('name').value = daten.wahl.name;
   };
-  for (const b of document.querySelectorAll('[data-wahl]')) b.onclick = () => { daten.wahl[b.dataset.wahl] = JSON.parse(b.dataset.wert); PZ.speichern(); wahlZeigen(); PZ.ton.wecken(); if (b.dataset.wahl === 'ton') setTimeout(PZ.ton.quiek, 120); else PZ.ton.tick(); };
+  for (const b of document.querySelectorAll('[data-wahl]')) b.onclick = () => { daten.wahl[b.dataset.wahl] = JSON.parse(b.dataset.wert); PZ.speichern(); wahlZeigen(); PZ.ton.wecken(); if (/^ton/.test(b.dataset.wahl)) setTimeout(() => PZ.ton.quiek(), 350); else PZ.ton.tick(); };
   $('name').oninput = e => { daten.wahl.name = e.target.value.slice(0, 24); PZ.speichern(); };
   let sicherSeit = 0;
   $('loeschen').onclick = e => { if (performance.now() - sicherSeit > 4000) { sicherSeit = performance.now(); e.target.textContent = 'Wirklich? Nochmal tippen'; setTimeout(() => e.target.textContent = 'Statistik löschen', 4000); return; } daten.tage = {}; daten.spiele = {}; daten.karte.fill(0); PZ.speichernJetzt(); e.target.textContent = 'Gelöscht'; sicherSeit = 0; };
@@ -166,7 +166,7 @@
     const p = PZ.pads[0], an = Object.keys(NAMEN).filter(n => p.an[n]).map(n => NAMEN[n]);
     $('padinfo').textContent = p.da ? (an.length ? 'Gedrückt: ' + an.join(', ') : `Verbunden${PZ.pads[1].da ? ' (2 Controller)' : ''}. Drück eine Taste zum Testen.`) : 'Kein Controller erkannt. Verbinde ihn in den iPad-Einstellungen unter Bluetooth und drück dann hier X.';
     $('padl').style.transform = `translate(${p.lx * 16}px,${p.ly * 16}px)`; $('padr').style.transform = `translate(${p.rx * 16}px,${p.ry * 16}px)`; $('r2').style.width = p.r2 * 100 + '%';
-    $('technik').textContent = `Ton: ${!daten.wahl.ton ? 'aus' : PZ.ton.bereit ? 'bereit' : 'wartet auf ein Antippen'}. Bildrate: ${rate} pro Sekunde. Vibration: ${p.da ? (PZ.kannVibrieren(p) ? 'möglich' : 'vom Browser nicht unterstützt') : 'erst mit Controller prüfbar'}. ${'wakeLock' in navigator ? 'Bildschirm bleibt beim Spielen an.' : 'Dieser Browser kann den Bildschirm nicht anlassen.'}`;
+    $('technik').textContent = `Version ${PZ.VERSION}. Ton: ${PZ.ton.lage}. Bildrate: ${rate} pro Sekunde. Vibration: ${p.da ? (PZ.kannVibrieren(p) ? 'möglich' : 'vom Browser nicht unterstützt') : 'erst mit Controller prüfbar'}. ${'wakeLock' in navigator ? 'Bildschirm bleibt beim Spielen an.' : 'Dieser Browser kann den Bildschirm nicht anlassen.'}`;
   };
 
   /* ---------- Hauptschleife ---------- */
@@ -201,7 +201,11 @@
   let messAus = 0;
   new ResizeObserver(() => { clearTimeout(messAus); messAus = setTimeout(messen, 90); }).observe($('spiel'));
   addEventListener('pagehide', PZ.speichernJetzt); document.addEventListener('visibilitychange', () => { if (document.hidden) { PZ.speichernJetzt(); pfoten.clear(); halter.forEach(o => o.aus()); } vorher = performance.now(); });
-  if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') try { navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
+  if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') try {
+    // Neue Fassung fertig geladen: einmal neu starten, aber nie mitten im Spiel
+    const schon = !!navigator.serviceWorker.controller; let neu = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (schon && !neu && ansicht === 'menue') { neu = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+  } catch (e) { }
   PZ.app = { spielStart, zumMenue, get lage() { return { ansicht, gesperrt, zeit, fangZahl, rate, spiel: lauf?.lage }; }, vorspulen(s) { zeit += s; } };
   requestAnimationFrame(tick);
 }

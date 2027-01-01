@@ -1,16 +1,15 @@
 /* sw.js – macht die App offline nutzbar.
-   Mit Internet wird immer die neueste Fassung geladen, ohne Internet die gespeicherte. */
-const LAGER = 'pfotenzeit-2';
+   Eine neue Fassung wird immer vollständig geladen und erst dann benutzt, nie gemischt.
+   Bei jeder Änderung an der App die Nummer erhöhen (gleich wie PZ.VERSION in kern.js). */
+const NUMMER = 4, LAGER = 'pfotenzeit-' + NUMMER;
 const DATEIEN = ['./', 'index.html', 'style.css', 'schrift.woff2', 'kern.js', 'eingabe.js', 'figuren.js', 'spiele-liste.js', 'werkzeug.js', 'spiel-maus.js', 'spiel-feder.js', 'spiele-boden.js', 'spiele-luft-wasser.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
-self.addEventListener('install', e => e.waitUntil(caches.open(LAGER).then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const lager = await caches.open(LAGER);
+  await Promise.all(DATEIEN.map(async d => { const a = await fetch(d + '?v=' + NUMMER, { cache: 'reload' }); if (!a.ok) throw new Error(d); await lager.put(d, a); }));
+  await self.skipWaiting();
+})()));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n.startsWith('pfotenzeit-') && n !== LAGER).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith((async () => {
-    const lager = await caches.open(LAGER), alt = await lager.match(e.request, { ignoreSearch: true });
-    const neu = fetch(e.request, { cache: 'no-cache' }).then(a => { if (a.ok) lager.put(e.request, a.clone()); return a; });
-    if (!alt) return neu;
-    neu.catch(() => { });
-    return Promise.race([neu.catch(() => alt), new Promise(r => setTimeout(r, 1500, alt))]);   // langsames Netz bremst nicht
-  })());
+  e.respondWith(caches.open(LAGER).then(l => l.match(e.request, { ignoreSearch: true })).then(a => a || fetch(e.request)));
 });
