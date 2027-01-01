@@ -43,21 +43,25 @@ PZ.spielDaten = id => PZ.daten.spiele[id] ||= { sekunden: 0, treffer: 0, stufe: 
 /* ---------- Töne: alles leise und live erzeugt, keine Audiodateien ---------- */
 PZ.ton = (() => {
   let ac = null, raus = null, rausch = null;
+  const pegel = () => PZ.daten.wahl.ton === 'leise' ? .2 : .6;
   const wecken = () => {
+    // "playback": Töne laufen auch, wenn das iPad stumm geschaltet ist
+    try { if (navigator.audioSession) navigator.audioSession.type = PZ.daten.wahl.ton ? 'playback' : 'auto'; } catch (e) { }
     try {
       if (!ac) {
         ac = new (window.AudioContext || window.webkitAudioContext)();
-        raus = ac.createGain(); raus.gain.value = .16;
+        raus = ac.createGain(); raus.gain.value = pegel();
         const tief = ac.createBiquadFilter(); tief.type = 'lowpass'; tief.frequency.value = 7000;
         raus.connect(tief).connect(ac.destination);
         rausch = ac.createBuffer(1, ac.sampleRate * .4, ac.sampleRate);
         const k = rausch.getChannelData(0); for (let i = 0; i < k.length; i++) k[i] = Math.random() * 2 - 1;
       }
-      if (ac.state !== 'running') ac.resume().catch(() => { });
+      raus.gain.value = pegel();
+      if (ac.state !== 'running') { ac.resume().catch(() => { }); const q = ac.createBufferSource(); q.buffer = ac.createBuffer(1, 1, ac.sampleRate); q.connect(ac.destination); q.start(); }
     } catch (e) { }
   };
   // Safari gibt Ton erst nach einer echten Berührung frei.
-  addEventListener('pointerup', wecken, true); addEventListener('keydown', wecken, true);
+  for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, wecken, { capture: true, passive: true });
   const an = () => PZ.daten.wahl.ton && ac && ac.state === 'running';
   const welle = (von, bis, dauer, laut = 1, typ = 'sine', warte = 0) => {
     if (!an()) return;
@@ -75,6 +79,7 @@ PZ.ton = (() => {
   };
   return {
     wecken, rascheln,
+    get bereit() { return !!ac && ac.state === 'running'; },
     quiek() { welle(1900, 3100, .09, .8); welle(2700, 2000, .12, .7, 'sine', .1); },
     zirp() { for (let i = 0; i < 4; i++) welle(3400, 3700, .035, .35, 'triangle', i * .06); },
     plopp() { welle(260, 760, .11, .9); },

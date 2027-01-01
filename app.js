@@ -56,8 +56,10 @@
     schliessen(); spiel = s; zeit = finaleSeit = schlussSeit = fangZahl = 0; pfoten.clear(); schlag = null;
     zeige('spiel'); lauf = null; messen(); lauf = s.start(api); lauf.groesse(w, h); PZ.wach.an(); PZ.ton.wecken(); sperren(false, true);
     try { navigator.storage?.persist?.(); } catch (e) { }
+    setTimeout(tonHinweis, 2600);
     hinweis(s.gruppe !== 'controller' ? s.name : PZ.pads[0].da ? TIPP[s.id] : 'Läuft allein, bis du einen Controller verbindest');
   };
+  const tonHinweis = () => { if (ansicht === 'spiel' && daten.wahl.ton && !PZ.ton.bereit) hinweis('Für Ton einmal kurz aufs Display tippen'); };
   const zumMenue = () => { PZ.speichernJetzt(); const zuletzt = kacheln.find(e => e.s === spiel); lauf = null; spiel = null; sperren(false, true); PZ.wach.aus(); zeige('menue'); fokus((zuletzt || held).k); };
   const schluss = () => { if (!schlussSeit) { schlussSeit = .001; PZ.ton.abschluss(); } };
   const pause = () => {
@@ -155,7 +157,7 @@
     for (const b of document.querySelectorAll('[data-wahl]')) { const wert = JSON.parse(b.dataset.wert); b.setAttribute('aria-pressed', daten.wahl[b.dataset.wahl] === wert); }
     $('name').value = daten.wahl.name;
   };
-  for (const b of document.querySelectorAll('[data-wahl]')) b.onclick = () => { daten.wahl[b.dataset.wahl] = JSON.parse(b.dataset.wert); PZ.speichern(); wahlZeigen(); PZ.ton.tick(); };
+  for (const b of document.querySelectorAll('[data-wahl]')) b.onclick = () => { daten.wahl[b.dataset.wahl] = JSON.parse(b.dataset.wert); PZ.speichern(); wahlZeigen(); PZ.ton.wecken(); if (b.dataset.wahl === 'ton') setTimeout(PZ.ton.quiek, 120); else PZ.ton.tick(); };
   $('name').oninput = e => { daten.wahl.name = e.target.value.slice(0, 24); PZ.speichern(); };
   let sicherSeit = 0;
   $('loeschen').onclick = e => { if (performance.now() - sicherSeit > 4000) { sicherSeit = performance.now(); e.target.textContent = 'Wirklich? Nochmal tippen'; setTimeout(() => e.target.textContent = 'Statistik löschen', 4000); return; } daten.tage = {}; daten.spiele = {}; daten.karte.fill(0); PZ.speichernJetzt(); e.target.textContent = 'Gelöscht'; sicherSeit = 0; };
@@ -164,7 +166,7 @@
     const p = PZ.pads[0], an = Object.keys(NAMEN).filter(n => p.an[n]).map(n => NAMEN[n]);
     $('padinfo').textContent = p.da ? (an.length ? 'Gedrückt: ' + an.join(', ') : `Verbunden${PZ.pads[1].da ? ' (2 Controller)' : ''}. Drück eine Taste zum Testen.`) : 'Kein Controller erkannt. Verbinde ihn in den iPad-Einstellungen unter Bluetooth und drück dann hier X.';
     $('padl').style.transform = `translate(${p.lx * 16}px,${p.ly * 16}px)`; $('padr').style.transform = `translate(${p.rx * 16}px,${p.ry * 16}px)`; $('r2').style.width = p.r2 * 100 + '%';
-    $('technik').textContent = `Bildrate: ${rate} pro Sekunde. Vibration: ${p.da ? (PZ.kannVibrieren(p) ? 'möglich' : 'vom Browser nicht unterstützt') : 'erst mit Controller prüfbar'}. ${'wakeLock' in navigator ? 'Bildschirm bleibt beim Spielen an.' : 'Dieser Browser kann den Bildschirm nicht anlassen.'}`;
+    $('technik').textContent = `Ton: ${!daten.wahl.ton ? 'aus' : PZ.ton.bereit ? 'bereit' : 'wartet auf ein Antippen'}. Bildrate: ${rate} pro Sekunde. Vibration: ${p.da ? (PZ.kannVibrieren(p) ? 'möglich' : 'vom Browser nicht unterstützt') : 'erst mit Controller prüfbar'}. ${'wakeLock' in navigator ? 'Bildschirm bleibt beim Spielen an.' : 'Dieser Browser kann den Bildschirm nicht anlassen.'}`;
   };
 
   /* ---------- Hauptschleife ---------- */
